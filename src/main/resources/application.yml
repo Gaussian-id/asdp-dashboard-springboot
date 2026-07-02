@@ -1,0 +1,69 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: dashboard-backend
+
+  datasource:
+    url: jdbc:oracle:thin:@${ORACLE_HOST}:${ORACLE_PORT}/${ORACLE_SERVICE}
+    username: ${ORACLE_USER}
+    password: ${ORACLE_PASSWORD}
+    driver-class-name: oracle.jdbc.OracleDriver
+    hikari:
+      minimum-idle: 2
+      maximum-pool-size: 10
+      pool-name: DashboardHikariPool
+
+  jpa:
+    # T_SERVICE_ORDER / T_SERVICE_ORDER_ITEM already exist (created by the Next.js
+    # Oracle migration). Hibernate must never try to create/alter them - it only
+    # reads/writes rows through the mapped entities.
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  flyway:
+    # The base schema (M_*, T_*, stored procedures) is already applied manually
+    # via oracle/schema.sql + oracle/procedures.sql in 00-front-end. Flyway only
+    # owns net-new tables introduced by this service (currently: t_idempotency_key).
+    baseline-on-migrate: true
+    baseline-version: "0"
+    table: flyway_schema_history_backend
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+# --- ASDP AIF- header contract (Internal Consumption App scheme) ------------
+aif:
+  auth:
+    # AIF-Request-Timestamp must be within this many seconds of "now" - basic
+    # replay protection even though this is an internal, non-signed scheme.
+    timestamp-tolerance-seconds: 300
+  clients:
+    - client-id: ${AIF_NEXTJS_CLIENT_ID:nextjs-dashboard}
+      display-name: "ASDP Dashboard (Next.js)"
+      token: ${AIF_NEXTJS_TOKEN:local-dev-secret-change-me}
+  rate-limit:
+    read-capacity: 100
+    read-refill-period-seconds: 60
+    write-capacity: 20
+    write-refill-period-seconds: 60
+  idempotency:
+    ttl-hours: 24
+
+logging:
+  level:
+    com.asdp.dashboard: DEBUG

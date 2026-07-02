@@ -1,0 +1,10 @@
+target/
+*.log
+.env
+run.log
+openapi-snapshot.json
+.idea/
+*.iml
+.vscode/
+HELP.md
+.gstack/
